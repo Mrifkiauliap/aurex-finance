@@ -22,7 +22,8 @@
     "db:migrate": "drizzle-kit migrate",
     "db:push": "drizzle-kit push",
     "db:studio": "drizzle-kit studio",
-    "db:seed": "npx tsx src/db/seed/index.ts"
+    "db:seed": "npx tsx src/db/scripts/seed.ts",
+    "db:reset": "npx tsx src/db/scripts/reset.ts && drizzle-kit push --force && npm run db:seed"
   },
   "dependencies": {
     "@bull-board/api": "^7.1.5",

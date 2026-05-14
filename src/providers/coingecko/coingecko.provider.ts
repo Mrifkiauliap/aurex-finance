@@ -34,7 +34,6 @@ export class CoingeckoProvider extends BaseProvider {
   ) {
     super(httpService);
     this.apiKey = this.config.coingeckoApiKey;
-    // Jika ada API Key, gunakan endpoint Pro, jika tidak gunakan Public
     this.baseUrl = 'https://api.coingecko.com/api/v3';
   }
 

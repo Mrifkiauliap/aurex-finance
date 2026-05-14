@@ -1,4 +1,3 @@
-import { AppConfigService } from '@/common/config/app-config.service';
 import { BaseProvider } from '@/providers/base.provider';
 import { HttpService } from '@nestjs/axios';
 import { Injectable, Logger } from '@nestjs/common';
@@ -6,24 +5,20 @@ import { Injectable, Logger } from '@nestjs/common';
 export interface ExchangeRateResponse {
   result: string;
   base_code: string;
-  conversion_rates: { [currency: string]: number };
+  rates: { [currency: string]: number };
   time_last_update_unix: number;
 }
 
 /**
  * Provider untuk ExchangeRate-API (https://exchangerate-api.com).
  * Bertanggung jawab mengambil fiat currency exchange rates.
- * Free plan mendukung USD sebagai base currency.
  */
 @Injectable()
 export class ExchangeRateProvider extends BaseProvider {
   private readonly logger = new Logger(ExchangeRateProvider.name);
   private readonly baseUrl = 'https://open.er-api.com/v6/latest';
 
-  constructor(
-    httpService: HttpService,
-    private readonly config: AppConfigService,
-  ) {
+  constructor(httpService: HttpService) {
     super(httpService);
   }
 

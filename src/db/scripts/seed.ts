@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import { drizzle } from 'drizzle-orm/postgres-js';
 import postgres from 'postgres';
+import { initialAssets } from '../data/assets.data';
 import * as schema from '../schema';
 
 async function seed() {
@@ -17,40 +18,8 @@ async function seed() {
   console.log('Seeding database...');
 
   // 1. Seed Assets
-  console.log('Inserting assets...');
-  await db
-    .insert(schema.assets)
-    .values([
-      {
-        type: 'CRYPTO',
-        symbol: 'BTC',
-        name: 'Bitcoin',
-        provider: 'coingecko',
-        providerId: 'bitcoin',
-      },
-      {
-        type: 'CRYPTO',
-        symbol: 'ETH',
-        name: 'Ethereum',
-        provider: 'coingecko',
-        providerId: 'ethereum',
-      },
-      {
-        type: 'FIAT',
-        symbol: 'USD',
-        name: 'US Dollar',
-        provider: 'exchangerate',
-        providerId: 'USD',
-      },
-      {
-        type: 'FIAT',
-        symbol: 'IDR',
-        name: 'Indonesian Rupiah',
-        provider: 'exchangerate',
-        providerId: 'IDR',
-      },
-    ])
-    .onConflictDoNothing();
+  console.log(`Inserting ${initialAssets.length} assets...`);
+  await db.insert(schema.assets).values(initialAssets).onConflictDoNothing();
 
   // 2. Seed an API Client for testing
   console.log('Inserting test API client...');
@@ -58,8 +27,9 @@ async function seed() {
     .insert(schema.apiClients)
     .values({
       appName: 'Aurex Test App',
-      apiKey: 'AUREX-TEST-KEY-123',
-      apiSecretHash: 'REPLACE_WITH_ACTUAL_HASH_LATER',
+      apiKey: 'AUREX-TEST-KEY-d47c8ac99bda2da089513c84de87faf0',
+      apiSecretHash:
+        '5221e1ed09160a2e8fdf34b6dd11309eb87661eb8d27af39aee9623bff8a223a',
       scopes: ['rates:read', 'history:read', 'ws:connect'],
     })
     .onConflictDoNothing();

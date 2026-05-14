@@ -1,12 +1,9 @@
-import { CoingeckoProvider } from '@/providers/coingecko/coingecko.provider';
-import { ExchangeRateProvider } from '@/providers/exchangerate/exchangerate.provider';
 import { HttpModule } from '@nestjs/axios';
 import { Global, Module } from '@nestjs/common';
+import { CoingeckoProvider } from './coingecko/coingecko.provider';
+import { ExchangeRateProvider } from './exchangerate/exchangerate.provider';
+import { FrankfurterProvider } from './frankfurter/frankfurter.provider';
 
-/**
- * ProvidersModule adalah Global module yang meng-export semua external data provider.
- * Import sekali di AppModule, langsung bisa dipakai di seluruh aplikasi.
- */
 @Global()
 @Module({
   imports: [
@@ -15,7 +12,7 @@ import { Global, Module } from '@nestjs/common';
       maxRedirects: 3,
     }),
   ],
-  providers: [CoingeckoProvider, ExchangeRateProvider],
-  exports: [CoingeckoProvider, ExchangeRateProvider],
+  providers: [CoingeckoProvider, ExchangeRateProvider, FrankfurterProvider],
+  exports: [CoingeckoProvider, ExchangeRateProvider, FrankfurterProvider],
 })
 export class ProvidersModule {}

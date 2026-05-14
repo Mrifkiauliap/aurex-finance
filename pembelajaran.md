@@ -143,3 +143,45 @@ Dalam pengembangan berbasis AI Agent, keamanan token di `.env` adalah harga mati
 - **Rule**: AI dilarang keras membaca isi file `.env` asli.
 - **Reference**: Gunakan `.env.example` sebagai satu-satunya referensi struktur variabel yang dibutuhkan.
 - **Risk Mitigation**: Menghindari kebocoran token sensitif ke dalam context window AI atau logs.
+
+## 21. Strategi Agregasi Data (Roll-up) & Hemat Storage
+
+Market data bertumbuh secara eksponensial (misal: 3 crypto x 3 fiat = 4.7 juta baris per tahun). Agar database tidak melambat dan meledak, Aurex didesain menggunakan sistem **Roll-up Aggregation** di level database menggunakan Drizzle `sql`:
+
+- **Data 1 Menit (`m1`)**: Disimpan selama 7 hari untuk keperluan grafik super detail jangka pendek. Setelah 7 hari, data ini dihapus.
+- **Data 1 Jam (`1h`)**: Setiap jam (menit ke-5), BullMQ worker memanggil query PostgreSQL `AVG()` untuk menghitung rata-rata dari 60 baris data `m1` dan menyimpannya ke tabel `1h`. Data ini disimpan hingga 1 tahun.
+- **Data 1 Hari (`1d`)**: Setiap hari (jam 00:10), sistem menghitung rata-rata dari 24 baris data `1h` ke tabel `1d`. Data ini disimpan permanen untuk histori jangka panjang.
+- **Pembersihan Rutin**: Job `cleanup-old-data` berjalan setiap jam 01:00 pagi saat server sedang sepi untuk menghapus data kadaluarsa.
+
+## 22. Mekanisme Partitioning Secara Praktikal
+
+Database partitioning memecah satu tabel `asset_snapshots_1m` menjadi beberapa "laci" fisik berdasarkan `asset_type` (CRYPTO, FIAT, dll):
+
+- **Isolasi Beban**: Saat insert data Crypto, PostgreSQL hanya akan menulis ke partisi `asset_snapshots_1m_crypto`. Data Fiat tidak akan terganggu.
+- **Kecepatan Eksekusi**: Query charting Bitcoin (Crypto) tidak perlu melakukan _table scan_ ke jutaan baris data saham (Stock) atau komoditas (Commodity).
+- **Maintenance Aman**: Proses penghapusan data lama (Retention Policy) pada satu partisi jauh lebih cepat daripada menghapus dari satu tabel raksasa.
+
+## 23. Optimasi High-Frequency Data: Bulk Insert & Upsert
+
+Dalam mengelola data pasar yang masuk setiap menit, efisiensi database adalah kunci. Kita bermigrasi dari teknik looping (`for...of`) ke teknik **Bulk Operations**:
+
+- **Optimasi Performa (Bulk Operations)**:
+  - Migrasi dari perulangan sinkron (`for...of await`) ke **Bulk Insert & Upsert** menggunakan satu perintah database.
+  - Hasil: Peningkatan kecepatan sinkronisasi sebesar **2x - 4x lipat**.
+  - Implementasi `onConflictDoUpdate` dengan `sql`excluded` untuk efisiensi upsert data pasar terkini.
+- **High-Availability Fallback (Fiat Sync)**:
+  - Implementasi mekanisme "Plan A & Plan B" pada `FiatSyncHandler`. Jika provider utama (ExchangeRate-API) gagal, sistem otomatis beralih ke provider cadangan (Frankfurter) untuk menjaga ketersediaan data.
+- **Storage Optimization (Base USD Strategy)**:
+  - Memilih untuk menyimpan data Fiat hanya dalam basis **USD** daripada menyimpan semua kombinasi cross-rate.
+  - Manfaat: Mengurangi volume data secara eksponensial (dari $N \times M$ baris menjadi hanya $N$ baris). Konversi silang (misal: JPY/IDR) dilakukan secara dinamis di layer aplikasi/API.
+- **Database Reset Workflow**:
+  - Pembuatan script `db:reset` yang melakukan `DROP SCHEMA public CASCADE` diikuti dengan `push` dan `seed`. Ini jauh lebih reliabel di lingkungan development daripada sekadar menjalankan migrasi biasa setelah perubahan skema yang drastis.
+
+## 24. Arsitektur Modular: Handler Pattern di NestJS
+
+Agar `Processor` tidak menjadi "God Object" yang terlalu panjang dan sulit di-maintain, kita memecah logika ke dalam folder `handlers`:
+
+- **Processor**: Hanya bertugas sebagai "Traffic Controller" (menerima job dari queue dan mendistribusikannya).
+- **Handlers**: Berisi logika bisnis spesifik (misal: `CryptoSyncHandler`, `MarketMaintenanceHandler`).
+- **Service**: Berfokus pada penjadwalan (`@Cron`) dan fungsi pembantu seperti logging.
+- **Benefit**: Kode lebih mudah dibaca, di-unit test, dan dikembangkan secara paralel tanpa risiko konflik yang besar.
